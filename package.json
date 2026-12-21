@@ -1,0 +1,33 @@
+{
+  "name": "opencode-session-messages",
+  "version": "0.1.0",
+  "description": "OpenCode plugin for root agent sessions to send messages to each other, locally or across machines.",
+  "type": "module",
+  "license": "MIT",
+  "author": "bortolidiego",
+  "exports": {
+    ".": "./index.ts",
+    "./tui": "./tui.tsx"
+  },
+  "bin": {
+    "opencode-session-messages-bridge": "bridge.js"
+  },
+  "files": [
+    "index.ts",
+    "tui.tsx",
+    "bridge.js",
+    "state.js",
+    "README.md",
+    "README.pt-BR.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@opencode/plugin": "^2.6.6"
+  }
+}
