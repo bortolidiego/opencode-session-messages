@@ -1,0 +1,4 @@
+node_modules/
+.worktrees/
+docs/specs/
+.DS_Store
