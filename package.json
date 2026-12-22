@@ -1,6 +1,6 @@
 {
   "name": "opencode-session-messages",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OpenCode plugin for root agent sessions to send messages to each other, locally or across machines.",
   "type": "module",
   "license": "MIT",

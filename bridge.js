@@ -11,6 +11,13 @@ import {
   storePeerWindows,
 } from "./state.js"
 
+const BRIDGE_TIMEOUT_MS_DEFAULT = 8000
+
+function resolveBridgeTimeoutMs() {
+  const raw = Number(process.env.SESSION_MESSAGES_BRIDGE_TIMEOUT_MS)
+  return Number.isFinite(raw) && raw > 0 ? raw : BRIDGE_TIMEOUT_MS_DEFAULT
+}
+
 async function readStdin() {
   const chunks = []
   for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk))
@@ -66,4 +73,11 @@ export async function runBridge() {
   }
 }
 
-await runBridge()
+// Give up on a stalled stdin: the peer ends by itself before the caller's
+// transport timeout if its env is left at the default.
+const deadlineTimer = setTimeout(() => process.exit(1), resolveBridgeTimeoutMs())
+try {
+  await runBridge()
+} finally {
+  clearTimeout(deadlineTimer)
+}

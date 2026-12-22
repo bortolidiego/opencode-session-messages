@@ -3,7 +3,7 @@
 An OpenCode V2 plugin that lets root agent sessions send text messages to each
 other, on one machine or across two machines.
 
-Status: experimental (0.1). The wire protocol and state layout may change.
+Status: experimental (0.2). The wire protocol and state layout may change.
 
 - `session_list` shows other live root sessions (local and remote).
 - `session_send` queues a message to one of them.
@@ -83,8 +83,33 @@ always wins over an environment variable, which wins over the default:
 | --- | --- | --- | --- |
 | `stateDir` | `SESSION_MESSAGES_STATE_DIR` | `~/.local/state/opencode-session-messages` | State root (0700 directories, 0600 files) |
 | `machine` | `SESSION_MESSAGES_MACHINE` | `local` | Label sent to the peer machine |
-| `remote` | - | none | `{ "name": "...", "command": ["..."] }`; without it the plugin is local only and never spawns anything |
+| `remote` | `SESSION_MESSAGES_REMOTE` | none | `{ "name": "...", "command": ["..."] }`; the env var holds the same JSON object as a string. The option wins; invalid JSON or wrong shape means local only and never crashes. Without it the plugin is local only and never spawns anything |
+| `remoteTimeoutMs` | - | `10000` | Deadline for one `remote.command` call; on expiry the child is killed and the out queue stays for the next round |
 | `intervalMs` | - | `15000` | Watchdog period in milliseconds; it refreshes records, delivers pending messages, and runs one bridge round |
+| `argv` | - | `process.argv` | Only used to detect `serve` / `serve --service`; hosts and tests can inject it |
+
+The bridge entry point (`opencode-session-messages-bridge`) has its own stdin
+deadline: `SESSION_MESSAGES_BRIDGE_TIMEOUT_MS` (positive milliseconds, default
+`8000`). If stdin never ends, the bridge exits nonzero with empty stdout; the
+default stays below the transport timeout.
+
+**Service mode (`serve --service`):** one process hosts many sessions. Every
+root session seen through the server events (`session.created`,
+`session.execution.started`, `session.inbox.enqueued`) or a tool call is
+announced and served; `session.list` is never a source and subagents are never
+announced. A session without activity for 12 hours leaves the listing (renewing
+its record is not activity; events and tool use are). Without `--service` the
+standalone behaviour stays: one session per process. In a server process a new
+setup replaces the previous watchdog and inherits the sessions it learned; a
+location shutdown of the plugin's own directory followed by cleanup is an
+eviction, so the watchdog keeps renewing and delivering until a later setup
+takes over.
+
+**Bridge lock:** `<stateDir>/bridge/lock.json` records the process that owns the
+bridge round. Only the lock holder runs a round at a time; a fresh lock from
+another live process skips the round and is left untouched, while a lock from a
+dead process is recovered on the next round. The lock is kept between rounds
+and removed on dispose.
 
 **Custom `stateDir`:** OpenCode does not pass the `opencode.json(c)` options to the
 TUI part. Set `SESSION_MESSAGES_STATE_DIR` in your environment (both parts read
