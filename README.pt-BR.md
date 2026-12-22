@@ -3,7 +3,7 @@
 Plugin do OpenCode V2 que permite que sessões de agente raiz troquem mensagens
 de texto entre si, em uma máquina ou entre duas máquinas.
 
-Status: experimental (0.1). O protocolo da ponte e o layout do estado podem
+Status: experimental (0.2). O protocolo da ponte e o layout do estado podem
 mudar.
 
 - `session_list` lista as outras sessões raiz vivas (locais e remotas).
@@ -86,8 +86,32 @@ opção sempre vence a variável de ambiente, que vence o padrão:
 | --- | --- | --- | --- |
 | `stateDir` | `SESSION_MESSAGES_STATE_DIR` | `~/.local/state/opencode-session-messages` | Raiz do estado (pastas 0700, arquivos 0600) |
 | `machine` | `SESSION_MESSAGES_MACHINE` | `local` | Rótulo enviado à máquina remota |
-| `remote` | - | nenhum | `{ "name": "...", "command": ["..."] }`; sem ele o plugin é só local e nunca cria processo |
+| `remote` | `SESSION_MESSAGES_REMOTE` | nenhum | `{ "name": "...", "command": ["..."] }`; a variável guarda o mesmo objeto JSON como texto. A opção vence; JSON inválido ou de formato errado significa só local e nunca derruba. Sem ele o plugin é só local e nunca cria processo |
+| `remoteTimeoutMs` | - | `10000` | Prazo de uma chamada a `remote.command`; ao estourar, o filho é morto e a fila de saída fica para a volta seguinte |
 | `intervalMs` | - | `15000` | Período da vigilância em milissegundos; atualiza registros, entrega pendências e faz uma volta da ponte |
+| `argv` | - | `process.argv` | Usado só para detectar `serve` / `serve --service`; hosts e testes podem injetar |
+
+O comando da ponte (`opencode-session-messages-bridge`) tem prazo próprio de
+stdin: `SESSION_MESSAGES_BRIDGE_TIMEOUT_MS` (milissegundos positivos, padrão
+`8000`). Se o stdin nunca termina, a ponte sai com código diferente de zero e
+stdout vazio; o padrão fica abaixo do prazo do transporte.
+
+**Modo serviço (`serve --service`):** um processo atende várias sessões. Toda
+sessão raiz vista pelos eventos do servidor (`session.created`,
+`session.execution.started`, `session.inbox.enqueued`) ou por chamada de
+ferramenta é anunciada e atendida; `session.list` nunca é fonte e subagente
+nunca é anunciado. Sessão sem atividade por 12 horas sai da lista (renovar o
+registro não é atividade; eventos e uso de ferramenta são). Sem `--service` o
+comportamento sozinho continua: uma sessão por processo. Num processo de
+servidor, um setup novo substitui a vigilância anterior e herda as sessões
+aprendidas; um encerramento de location da própria pasta do plugin seguido do
+cleanup é uma evicção, então a vigilância continua renovando e entregando até
+um setup posterior assumir.
+
+**Trava da ponte:** `<stateDir>/bridge/lock.json` guarda o processo dono da
+volta da ponte. Só o dono da trava roda uma volta por vez; trava fresca de outro
+processo vivo pula a volta e fica intacta, enquanto trava de processo morto é
+recuperada na volta seguinte. A trava fica entre voltas e é removida no dispose.
 
 **`stateDir` personalizado:** o OpenCode não repassa as opções do
 `opencode.json(c)` para a parte de TUI. Defina `SESSION_MESSAGES_STATE_DIR` no
